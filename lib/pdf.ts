@@ -13,7 +13,7 @@ let fonts: Promise<string> | undefined;
 // Sarabun แบบฝังในไฟล์ และเรนเดอร์ด้วย Chromium (HarfBuzz) จึงไม่มีสระลอย
 const loadFonts = () => (fonts ??= Promise.all([400, 700].flatMap((w) => ['thai', 'latin'].map(async (s) => {
   const b = await readFile(path.join(process.cwd(), `node_modules/@fontsource/sarabun/files/sarabun-${s}-${w}-normal.woff2`));
-  const r = s === 'thai' ? 'U+0E01-0E5B,U+200C-200D,U+25CC' : 'U+0000-00FF,U+2000-206F,U+2190-2193,U+2610-2611';
+  const r = s === 'thai' ? 'U+0E01-0E5B,U+200C-200D,U+25CC' : 'U+0000-00FF,U+2000-206F,U+2190-2193';
   return `@font-face{font-family:Sarabun;font-weight:${w};unicode-range:${r};src:url(data:font/woff2;base64,${b.toString('base64')}) format('woff2')}`;
 }))).then((x) => x.join('')));
 
@@ -25,13 +25,15 @@ export async function documentHtml(d: Doc, baseUrl: string) {
   const person = (p: any) => `<b>${esc(p.name)}</b> ตำแหน่ง ${esc(POSITION[p.position] ?? p.position)} (${esc(EMPLOYMENT[p.employment_type] ?? '')}) เลขประจำตัวพนักงาน ${esc(p.employee_no)}`;
   const shift = (x: any) => `<tr><td>${esc(dMed(x.duty_date))}</td><td>เวร${esc(x.name)} (${esc(x.code)})</td><td>${time(x.starts_at)}–${time(x.ends_at)} น.</td><td>${x.is_incharge ? 'หัวหน้าเวร' : 'สมาชิกเวร'}</td></tr>`;
   const sign = (title: string, p: any, how: string) => `<div class="sig"><div class="how">${how}</div><div>(${esc(p.name)})</div><div>${title}</div><div class="t">${stamp(p.signed_at)} น.</div></div>`;
-  const box = (on: boolean) => (on ? '☑' : '☐');
+  // วาดเอง เพราะ Sarabun ไม่มี ☑ ☐ และบน Vercel ไม่มีฟอนต์ของเครื่องให้ยืม
+  const box = (on: boolean) => `<svg class="box" viewBox="0 0 10 10"><path d="M.5.5h9v9h-9z${on ? 'M2 5l2.2 2.5L8 2.5' : ''}"/></svg>`;
   return `<!doctype html><html lang="th"><meta charset="utf-8"><title>${esc(d.doc_no)}</title><style>${await loadFonts()}
     @page{size:A4;margin:25mm 25mm 20mm}*{box-sizing:border-box}body{font:12pt/1.65 Sarabun;color:#000;margin:0}
     h1{font-size:15pt;text-align:center;margin:0 0 2mm}.top{display:flex;justify-content:space-between}.r{text-align:right}p{margin:2.5mm 0}.in{text-indent:12mm}
     table{width:100%;border-collapse:collapse;margin:2mm 0}td,th{border:.3mm solid #000;padding:1mm 2mm;text-align:left;font-size:11.5pt}th{font-weight:700}
     .sigs{display:grid;grid-template-columns:1fr 1fr;gap:7mm 8mm;margin-top:8mm;break-inside:avoid}.sig{text-align:center;line-height:1.5}.how{border-bottom:.2mm dotted #000;margin:0 8mm 1mm}.t{font-size:10pt}
     .foot{display:flex;gap:5mm;align-items:center;margin-top:9mm;padding-top:3mm;border-top:.2mm solid #000;font-size:8.5pt;line-height:1.5;break-inside:avoid}.foot svg{width:22mm;height:22mm;flex:none}.hash{word-break:break-all}
+    .box{width:3.6mm;height:3.6mm;vertical-align:-.5mm;fill:none;stroke:#000}
     .void{position:fixed;top:95mm;left:0;right:0;text-align:center;font-size:90pt;font-weight:700;color:rgba(190,0,0,.22);transform:rotate(-24deg)}</style>
   ${d.status === 'void' ? '<div class="void">VOID</div>' : ''}
   <div class="top"><div>${esc(s.hospital)}<br>หอผู้ป่วย${esc(s.ward)}</div><div class="r">เลขที่ ${esc(d.doc_no)}<br>วันที่ ${stamp(s.submitted_at)} น.</div></div>
@@ -49,12 +51,24 @@ export async function documentHtml(d: Doc, baseUrl: string) {
   <div class="foot">${qr}<div>สแกนเพื่อตรวจสถานะเอกสารล่าสุด<br><span class="hash">SHA-256 ของข้อมูลในเอกสาร: ${d.snapshot_hash}</span>${d.status === 'void' ? `<br>ยกเลิกแล้ว: ${esc(d.void_reason)}` : ''}</div></div></html>`;
 }
 
-export async function htmlToPdf(html: string) {
-  // โหลดเมื่อจะสร้าง PDF เท่านั้น ถ้าโฮสต์ไม่มี Chromium ล็อกอินและ API อื่นต้องไม่ล้มตาม
-  const { chromium } = await import('playwright');
-  const opts = process.env.PDF_CHROMIUM_PATH ? { executablePath: process.env.PDF_CHROMIUM_PATH } : {};
+let bundled: Promise<{ executablePath: string; args: string[] }> | undefined;
+// ฟังก์ชันของ Vercel ไม่มีเบราว์เซอร์ จึงแตก Chromium ที่แนบมากับแพ็กเกจลง /tmp ครั้งเดียวต่อเครื่อง
+// จำ promise ไว้ เพราะคำขอที่มาพร้อมกันอาจหยิบไฟล์ที่ยังแตกไม่เสร็จไปใช้
+const bundledChromium = () => (bundled ??= import('@sparticuz/chromium')
+  .then(async ({ default: c }) => ({ executablePath: await c.executablePath(), args: c.args }))
+  .catch((e) => { bundled = undefined; throw e; }));
+
+async function launchBrowser() {
+  // โหลดเมื่อจะสร้าง PDF เท่านั้น ถ้าเปิด Chromium ไม่ได้ ล็อกอินและ API อื่นต้องไม่ล้มตาม
+  const { chromium } = await import('playwright-core');
+  const executablePath = process.env.PDF_CHROMIUM_PATH;
+  if (process.env.VERCEL && !executablePath) return chromium.launch(await bundledChromium());
   // ใช้ Chromium ของ Playwright ถ้าติดตั้งไว้ ไม่มีก็ใช้ Google Chrome ในเครื่อง
-  const browser = await chromium.launch(opts).catch(() => chromium.launch({ channel: 'chrome' }));
+  return chromium.launch(executablePath ? { executablePath } : {}).catch(() => chromium.launch({ channel: 'chrome' }));
+}
+
+export async function htmlToPdf(html: string) {
+  const browser = await launchBrowser();
   try {
     const page = await (await browser.newContext({ javaScriptEnabled: false, offline: true })).newPage();
     await page.setContent(html, { waitUntil: 'load' });

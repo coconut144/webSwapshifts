@@ -73,8 +73,26 @@ npm run dev
 1. ตั้งค่าตาม `.env.example` (build ที่ใช้จริงไม่มีทางเข้าบัญชีทดลอง แม้ตั้ง `DEMO_MODE`)
 2. `npm run db:migrate` แล้ว `npm run build && npm start` หลัง HTTPS
 3. ตั้งหอแรก: `npm run setup -- create …` ให้หัวหน้าหอสมัคร แล้ว `npm run setup -- activate <รหัสพนักงาน>` (ตัวอย่างใน `scripts/setup.ts`)
-4. เครื่องเซิร์ฟเวอร์ต้องมี Chromium สำหรับ PDF: `npx playwright install --with-deps chromium`
+4. เซิร์ฟเวอร์ของตัวเองต้องมี Chromium สำหรับ PDF: `npx playwright-core install --with-deps chromium` ส่วนบน Vercel ไม่ต้องติดตั้ง
 5. ตั้งสำรองข้อมูลรายวัน และทดสอบกู้คืน
+
+### บน Vercel
+
+1. ตั้งค่าตาม `.env.example` ใน Environment Variables รวม `CRON_SECRET` และเว้น `PDF_CHROMIUM_PATH` ว่างไว้ เปิด **Enable access to System Environment Variables** ด้วย เพราะเว็บใช้ค่า `VERCEL` เลือก Chromium และปิดตัวตั้งเวลาในเครื่อง
+2. Node.js ต้องเป็น 22.17 ขึ้นไป (`@sparticuz/chromium` ไม่รองรับ 20) ค่า `engines` ใน `package.json` ทำให้ Vercel ใช้รุ่นล่าสุดอยู่แล้ว ส่วนหน่วยความจำของฟังก์ชันควรมีอย่างน้อย 1.6 GB (ค่าเริ่มต้น 2 GB พอ)
+3. รัน `npm run db:migrate` จากเครื่องที่ต่อฐานข้อมูลจริงได้ แล้วค่อย deploy
+4. หลัง deploy: เปิดใบขอ PDF หนึ่งใบ และดูว่า Observability → Schedules → `tick` ได้สถานะ 200
+
+**PDF** ใช้ `@sparticuz/chromium` ซึ่งแนบ Chromium แบบบีบอัดไปกับฟังก์ชัน (ขีดจำกัด 250 MB ก่อนบีบอัด) เวลาอัปเดตให้เลือก `playwright-core` กับ `playwright` รุ่นที่ใช้ Chromium เลขหลักเดียวกับ `@sparticuz/chromium` ตอนนี้คือ 1.65.0 คู่กับ 158 เวอร์ชันจึงล็อกตายตัวใน `package.json`
+
+**งานตามเวลา** (หมดเวลาลงนาม ประกาศหมดอายุ เตือนก่อนเวร สรุปรายวัน) ตั้งใน `vercel.json` ด้วย [Vercel Schedules](https://vercel.com/docs/schedules) ซึ่งยังเป็น Beta:
+
+| แพ็กเกจ | ถี่สุดที่ตั้งได้ | ต้องทำอะไร |
+|---|---|---|
+| Hobby | ทุก 15 นาที และเริ่มช้าได้อีกไม่เกิน 15 นาที | ใช้ค่าที่ให้มา (`*/15 * * * *`) |
+| Pro ขึ้นไป | ทุกนาที | เปลี่ยน `schedule` เป็น `* * * * *` |
+
+ถ้าอยู่ Hobby แต่ต้องการทุกนาที ให้ตัวตั้งเวลาภายนอกเรียก `/api/cron` ด้วย GET หรือ POST พร้อม `Authorization: Bearer <CRON_SECRET>` อย่าใช้ `crons` แบบเดิม เพราะ Hobby ตั้งได้แค่วันละครั้งและ deploy จะล้มถ้าถี่กว่านั้น แจ้งเตือนที่เกิดจากการกดในเว็บส่งทันที ไม่ต้องรอรอบนี้
 
 ## ต้องยืนยันก่อนใช้กับคนจริง
 

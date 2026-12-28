@@ -22,10 +22,11 @@
   "dependencies": {
     "@fontsource/ibm-plex-sans-thai": "^5.3.1",
     "@fontsource/sarabun": "^5.3.1",
+    "@sparticuz/chromium": "158.0.1",
     "exceljs": "^4.4.0",
     "next": "^16.5.3",
     "pg": "^8.23.1",
-    "playwright": "^1.66.1",
+    "playwright-core": "1.65.0",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -39,6 +40,7 @@
     "@types/react": "^19.3.4",
     "@types/web-push": "^3.6.4",
     "embedded-postgres": "^17.12.0-beta.19",
+    "playwright": "1.65.0",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2"
   }
