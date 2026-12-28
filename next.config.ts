@@ -10,7 +10,10 @@ const config: NextConfig = {
   // build ชุดทดสอบแยกโฟลเดอร์ได้ ไม่ทับเว็บที่เปิดแชร์อยู่
   distDir: process.env.NEXT_DIST_DIR || '.next',
   serverExternalPackages: ['pg', 'playwright', 'exceljs', 'web-push'],
-  outputFileTracingIncludes: { '/api/[...path]': ['./node_modules/@fontsource/sarabun/files/sarabun-{thai,latin}-{400,700}-normal.woff2'] },
+  // key เป็น glob จึงต้อง escape วงเล็บและจุด ไม่งั้นไม่ตรงเส้นทางไหนเลย
+  outputFileTracingIncludes: { '/api/\\[\\.\\.\\.path\\]': [
+    './node_modules/@fontsource/sarabun/files/sarabun-{thai,latin}-{400,700}-normal.woff2', './node_modules/playwright-core/browsers.json',
+  ] },
   poweredByHeader: false,
   headers: async () => [{
     source: '/:path*',

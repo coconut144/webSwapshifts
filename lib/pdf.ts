@@ -1,7 +1,6 @@
 import 'server-only';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { chromium } from 'playwright';
 import QRCode from 'qrcode';
 import { asSystem } from './db';
 import { sha256 } from './crypto';
@@ -51,6 +50,8 @@ export async function documentHtml(d: Doc, baseUrl: string) {
 }
 
 export async function htmlToPdf(html: string) {
+  // โหลดเมื่อจะสร้าง PDF เท่านั้น ถ้าโฮสต์ไม่มี Chromium ล็อกอินและ API อื่นต้องไม่ล้มตาม
+  const { chromium } = await import('playwright');
   const opts = process.env.PDF_CHROMIUM_PATH ? { executablePath: process.env.PDF_CHROMIUM_PATH } : {};
   // ใช้ Chromium ของ Playwright ถ้าติดตั้งไว้ ไม่มีก็ใช้ Google Chrome ในเครื่อง
   const browser = await chromium.launch(opts).catch(() => chromium.launch({ channel: 'chrome' }));
