@@ -1,0 +1,9 @@
+<!doctype html><html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ออฟไลน์ — แลกเวร</title>
+<style>:root{color-scheme:light dark}body{font:17px/1.6 system-ui,sans-serif;max-width:520px;margin:0 auto;padding:24px 16px}h1{font-size:1.4rem;margin:0}ul{list-style:none;padding:0}li{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid #8884}b.c{display:grid;place-items:center;width:34px;height:34px;border-radius:9px;flex:none}.day{background:#fdebb5;color:#5a4100}.evening{background:#fcd9c9;color:#86290c}.night{background:#dce1f8;color:#26358a}button{font:inherit;padding:10px 18px;border-radius:8px;border:1px solid #888;background:none;color:inherit}</style>
+<h1>ไม่มีสัญญาณ</h1><p>กดรับเวร ลงนาม หรืออนุมัติไม่ได้จนกว่าจะออนไลน์</p><p id="t"></p><ul id="l"></ul><button onclick="location.reload()">ลองเชื่อมต่อใหม่</button>
+<script>
+try{const j=JSON.parse(localStorage.getItem('roster'));if(j){const f=(o)=>new Intl.DateTimeFormat('th-TH-u-ca-buddhist',{timeZone:'Asia/Bangkok',...o});
+document.getElementById('t').textContent='เวรของ '+j.name+' ข้อมูลเมื่อ '+f({dateStyle:'medium',timeStyle:'short'}).format(new Date(j.fetchedAt))+' อาจมีการเปลี่ยนแปลงหลังจากนั้น';
+for(const s of j.shifts){if(new Date(s.ends_at)<new Date())continue;const li=document.createElement('li'),c=document.createElement('b'),d=document.createElement('span');c.className='c '+s.pay_category;c.textContent=s.code;
+d.textContent=f({weekday:'short',day:'numeric',month:'short'}).format(new Date(s.duty_date+'T05:00:00Z'))+' '+f({hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(s.starts_at))+'–'+f({hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(s.ends_at))+(s.is_incharge?' (หัวหน้าเวร)':'');li.append(c,d);document.getElementById('l').append(li)}}}catch(e){}
+</script></html>
