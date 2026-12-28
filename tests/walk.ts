@@ -71,6 +71,12 @@ const O = await login(other); assert.equal((await O.request.get(`${base}/api/doc
 assert.equal((await O.request.get(`${base}/api/ward/exports/payroll.csv`)).status(), 403);
 assert.equal((await O.request.post(`${base}/api/listings/${id}/withdraw`, { data: {}, headers: { origin: 'https://evil.example' } })).status(), 403);
 await go(O, '/approvals'); assert.equal(new URL(O.url()).pathname, '/');
+// งานตามเวลา: Vercel เรียกด้วย GET ตัวตั้งเวลาอื่นเรียกด้วย POST ได้ ทั้งสองแบบต้องมีรหัส (ใส่ CRON_SECRET ให้ตรงกับเว็บเพื่อทดสอบทางที่ผ่าน)
+for (const method of ['GET', 'POST']) {
+  const cron = async (secret?: string) => (await fetch(`${base}/api/cron`, { method, headers: secret ? { authorization: `Bearer ${secret}` } : {} })).status;
+  assert.equal(await cron(), 401); assert.equal(await cron('wrong'), 401);
+  if (process.env.CRON_SECRET) assert.equal(await cron(process.env.CRON_SECRET), 200);
+}
 
 await go(A, `/verify/${doc.verify_token}`, '10-verify');
 for (const [p, n] of [['/requests', '11-requests'], ['/notifications', '12-notifications'], ['/menu', '13-menu'], ['/summary', '14-summary']]) await go(A, p, n);

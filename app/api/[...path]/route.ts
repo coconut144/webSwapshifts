@@ -76,6 +76,12 @@ async function afterApprove(c: Ctx, listing: string) {
 }
 
 // ---------------------------------------------------------------- เส้นทางที่ไม่ต้องล็อกอิน
+async function runCron({ req }: Pick<Ctx, 'req'>) {
+  const want = Buffer.from(`Bearer ${process.env.CRON_SECRET ?? ''}`), got = Buffer.from(req.headers.get('authorization') ?? '');
+  if (!process.env.CRON_SECRET || want.length !== got.length || !timingSafeEqual(want, got)) throw new ApiError(401, 'ไม่ได้รับอนุญาต');
+  return tick();
+}
+
 const PUBLIC: Record<string, (c: Omit<Ctx, 'user'>) => Promise<unknown>> = {
   'POST auth/login': async ({ b, req }) => {
     const id = await login(text(b.employeeNo, 40, 'รหัสพนักงาน'), text(b.password, 200, 'รหัสผ่าน'));
@@ -95,11 +101,8 @@ const PUBLIC: Record<string, (c: Omit<Ctx, 'user'>) => Promise<unknown>> = {
     await startSession(uuid(b.userId), false, isHttps(req));
     return { ok: true };
   },
-  'POST cron': async ({ req }) => {
-    const want = Buffer.from(`Bearer ${process.env.CRON_SECRET ?? ''}`), got = Buffer.from(req.headers.get('authorization') ?? '');
-    if (!process.env.CRON_SECRET || want.length !== got.length || !timingSafeEqual(want, got)) throw new ApiError(401, 'ไม่ได้รับอนุญาต');
-    return tick();
-  },
+  'GET cron': runCron, // Vercel เรียกด้วย GET
+  'POST cron': runCron,
 };
 
 // ---------------------------------------------------------------- เส้นทางของสมาชิก สิทธิ์จริงตรวจซ้ำในฐานข้อมูลทุกครั้ง
